@@ -10,6 +10,12 @@ Schwartz proved that seven vertices are impossible and that eight suffice. This 
 
 ## Eight vertices
 
+[![Spatial examples in type order. Gold triangles meet at the selected vertex of each torus.](docs/tori.png)](docs/tori.html)
+
+Open [the interactive figures](docs/tori.html) locally in a browser. The whole folded surface forms a torus. **Find the hole** looks through the opening and magnifies it on the right. **Compare shapes** stretches the triangles onto a round torus, preserving which faces meet. Pick a vertex to see its faces in gold on both surfaces.
+
+Isolate the gold faces and unfold them to check how they fit around the vertex. In [Type 1](docs/tori.html#type-1), try vertex 0 for a gap and vertex 2 for an overlap. Types 1 and 2 show nonflat embeddings. The numerical square examples for Types 3–7 unfold into nets that tile the plane by translation.
+
 **Types 1 and 2 admit no flat embedding. Types 3 and 6 are universal. Types 4 and 7 realize every reduced modulus off the sharp-rhombic ray, and Type 5 realizes every nonhexagonal flat torus.** The type numbers refer to the labeled face lists in the [paper](docs/eight-vertex-origami-tori.pdf). In the table, a reduced modulus is $x+iy$ with $0\le x\le 1/2$, $y>0$, and $x^2+y^2\ge1$. Rank nine refers to the spatial map giving seven cone angles and the two real coordinates of the marked modulus.
 
 | Type | Prior work | Result and verification |
@@ -42,6 +48,8 @@ lake build
 ```
 
 Import `OrigamiTorus.SevenVertex` for the seven-vertex result, `OrigamiTorus.EightVertex` for Types 1–7, or `OrigamiTorus` for the full library.
+
+Run `node scripts/check_tori.mjs` to check the figures against the manuscript’s face lists and test the spatial embeddings, hinge motions, cone angles and square tilings numerically. The script checks that the blue sight line misses every face and that a loop on the surface winds around it. The unfolding animation preserves triangle shapes and allows faces to pass through one another.
 
 The seven-vertex result and each eight-vertex type have a standalone Palomar entry and an on-demand preflight workflow. Run Comparator with the configuration for the entry you want to check. [Palomar entries](palomar/OrigamiTorus/README.md) · [Verification scope](docs/VERIFICATION.md)
 

@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eight-vertex origami tori</title>
+<style>
+  :root {
+    --ink: #17393c;
+    --muted: #496568;
+    --line: #cbdad7;
+    --teal: #10685f;
+    --pale: #e6f3ef;
+    --alert: #a92847;
+    font: 16px/1.5 system-ui, sans-serif;
+    background: #f5f8f6;
+    color: var(--ink);
+  }
+  * { box-sizing: border-box }
+  body, h1, h2, p { margin: 0 }
+  main { max-width: 1420px; margin: auto; padding: 24px 4% 36px }
+  h1, h2, output { font-family: Georgia, "Noto Serif", serif; line-height: 1.2; letter-spacing: -.035em }
+  h1 { font-size: clamp(1.55rem, 3vw, 2.2rem); font-weight: 500; text-wrap: balance }
+  h2 { font-size: 1.45rem }
+  a { color: var(--teal); font-weight: 600; text-underline-offset: 4px }
+  a:hover { color: var(--ink) }
+  :focus-visible { outline: 3px solid #1d8c83; outline-offset: 3px }
+  button, .types a {
+    background: none; border: none; font: inherit; font-weight: 600; color: inherit;
+    cursor: pointer; user-select: none; padding: 0; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+  }
+  button:hover, .types a:hover { background: var(--pale) }
+  button:disabled { background: transparent; color: #91a6a3; cursor: default }
+  svg {
+    width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; flex: none;
+  }
+  header, header a, .toolbar, .tools, .caption, .controls, .switch, .row, .guide, .guide span {
+    display: flex; align-items: center; gap: 10px;
+  }
+  header, .toolbar, .row, .caption { justify-content: space-between }
+  header { padding-bottom: 18px; border-bottom: 1px solid var(--line) }
+  header a { gap: 5px; font-size: .93rem }
+  .types { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 16px 0 }
+  .types a { text-decoration: none; font-size: .95rem; padding-block: 8px; border: 1px solid transparent }
+  .types a[aria-current] { background: var(--pale); color: var(--teal); border-color: var(--teal) }
+  .types canvas { width: 62px; height: 48px }
+  .viewer {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(352px, 30%, 400px);
+    background: white; border: 1px solid var(--line); border-radius: 14px;
+  }
+  .stage { min-width: 0; display: flex; flex-direction: column }
+  .toolbar { padding: 14px 20px 6px 24px }
+  #title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 14px }
+  #title small { color: var(--muted); font: 500 .91rem/1.3 system-ui, sans-serif; letter-spacing: normal }
+  .tools { gap: 2px }
+  .tools button { width: 38px; height: 38px }
+  .switch { font-size: .88rem; font-weight: 500; margin-right: 12px; cursor: pointer; gap: 7px }
+  .switch input { appearance: none; margin: 0; padding: 3px; background: #708785; border-radius: 16px;
+                  cursor: pointer; width: 34px; height: 20px }
+  .switch input::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: white }
+  .switch input:checked { background: var(--teal) }
+  .switch input:checked::after { transform: translateX(14px) }
+  .modes { display: flex; margin: 6px 22px 10px; gap: 4px; flex-wrap: wrap }
+  .modes button { padding: 7px 12px; font-size: .87rem; color: var(--muted) }
+  .modes button[aria-pressed=true] { color: var(--teal); background: var(--pale) }
+  .modes svg { width: 17px; height: 17px }
+  #explain { font-size: .93rem; color: var(--muted); padding: 0 24px 8px; max-width: 82ch }
+  .views { display: flex; flex: 1; min-height: clamp(285px, 38vh, 540px) }
+  .drawing { display: flex; flex-direction: column; flex: 1; contain: size }
+  .drawing + .drawing { border-left: 1px solid #e1eae8 }
+  .drawing canvas {
+    flex: 1; width: 100%; min-height: 0; height: 0; cursor: grab; touch-action: none;
+    outline-offset: -4px; background: radial-gradient(circle, #dbe7e4 .85px, transparent 1px) center / 19px 19px;
+  }
+  .drawing canvas:active { cursor: grabbing }
+  .drawing .lens { cursor: default; touch-action: auto }
+  .drawing b { padding: 10px 12px; text-align: center; font-size: .85rem; font-weight: 600 }
+  .guide {
+    color: var(--muted); padding: 10px 18px 16px; justify-content: center; font-size: .84rem;
+    flex-wrap: wrap; gap: 6px 24px;
+  }
+  .guide span { gap: 7px }
+  [hidden] { display: none !important }
+  .guide .touch { display: none }
+  .guide label { display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--ink) }
+  .guide input { margin: 0; accent-color: var(--teal); width: 16px; height: 16px }
+  .controls { padding: 15px 24px; gap: 24px; border-top: 1px solid var(--line) }
+  .progress { display: flex; flex: 1; align-items: center; gap: 13px; font-size: .92rem; font-weight: 550 }
+  input[type=range] {
+    flex: 1; width: 100%; min-width: 0; height: 36px; appearance: none; margin: 0; cursor: pointer;
+    background: linear-gradient(to right, var(--teal) var(--pos,0%), var(--line) 0) center / 100% 4px no-repeat;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none; width: 18px; height: 18px; border-radius: 50%; background: white; border: 4px solid var(--teal);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 10px; height: 10px; border-radius: 50%; background: white; border: 4px solid var(--teal);
+  }
+  #play { background: var(--teal); color: white; min-width: 136px; min-height: 44px; font-size: .95rem }
+  #play:hover { background: #074e49 }
+  aside { padding: 22px 24px; border-left: 1px solid var(--line); display: flex; flex-direction: column }
+  .hint { font-size: .92rem; margin: 8px 0 16px; color: var(--muted) }
+  .vertices { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px }
+  .vertices button { height: 36px; border: 1px solid var(--line); font-size: .93rem }
+  .vertices button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: white }
+  #fan { width: 100%; height: clamp(200px, 26vh, 275px); margin: auto 0 }
+  .row { font-weight: 550; margin-top: 4px }
+  output { font-size: 1.7rem; font-weight: 500; font-variant-numeric: tabular-nums }
+  #reading { font-size: .93rem; margin: 6px 0 15px; color: var(--muted) }
+  #reading strong { color: var(--alert) }
+  #isolate { min-height: 42px; font-size: .92rem; color: var(--teal); border: 1px solid var(--teal) }
+  #isolate[aria-pressed=true] { background: var(--pale) }
+  .caption { gap: 18px; margin: 16px 6px 0; color: var(--muted); font-size: .96rem; align-items: baseline }
+  .caption a { white-space: nowrap }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  @media (max-width: 1100px) {
+    main { padding-inline: 2.5% }
+    .types a { flex-direction: column; gap: 1px; padding-block: 4px }
+    .toolbar, .controls { padding-inline: 16px }
+    .guide { font-size: .8rem; gap: 6px 14px }
+    .guide svg { display: none }
+    aside { padding: 18px }
+  }
+  @media (max-width: 850px) {
+    main { max-width: 730px; padding: 16px }
+    .viewer { grid-template-columns: 1fr }
+    .views { min-height: clamp(280px, 62vw, 420px) }
+    .views.paired { min-height: clamp(250px, 48vw, 370px) }
+    aside { border: none; border-top: 1px solid var(--line); display: grid;
+            grid-template-columns: 1fr 40%; grid-template-rows: auto auto auto 1fr auto; column-gap: 12px }
+    #fan { grid-column: 2; grid-row: 1 / 7; height: 226px }
+    .row { margin-top: 14px }
+    .caption { display: block; margin: 14px 2px }
+    .caption a { display: inline-block; margin-top: 6px }
+  }
+  @media (max-width: 600px) {
+    main { padding-inline: 10px }
+    header { padding: 0 3px 13px }
+    header a { font-size: .8rem; gap: 0 }
+    .types { gap: 1px; margin: 10px 0 }
+    .types a { min-width: 0; font-size: .77rem }
+    .types canvas { width: 94%; height: 34px }
+    .tools button { width: 34px }
+    .switch { font-size: .82rem; margin-right: 3px }
+    .switch .prefix { display: none }
+    .switch .name::first-letter { text-transform: uppercase }
+    #title small { flex-basis: 100%; font-size: .78rem }
+    h2 { font-size: 1.19rem }
+    .toolbar, .controls { padding-inline: 10px; gap: 9px }
+    .toolbar { padding-top: 7px }
+    .modes { margin: 3px 8px 7px; gap: 2px }
+    .modes button { font-size: .79rem; padding: 6px 8px; gap: 5px; flex: auto }
+    .modes svg { display: none }
+    #explain { padding: 0 12px 7px; font-size: .82rem }
+    .views.paired { min-height: clamp(202px, 55vw, 280px) }
+    .drawing b { font-size: .77rem }
+    .controls { padding-block: 9px }
+    .guide { padding: 5px 6px 10px; font-size: .77rem }
+    .progress { gap: 9px; font-size: .84rem }
+    #play { min-width: 109px; gap: 6px; font-size: .86rem }
+    aside { padding: 10px 12px; grid-template-columns: 1fr 46%; grid-template-rows: auto auto 1fr 1fr;
+            gap: 6px 10px; align-items: center }
+    #inspect { font-size: 1.06rem }
+    #isolate { grid-row: 1; grid-column: 2; font-size: .8rem; min-height: 38px }
+    .vertices { grid-column: 1 / -1 }
+    #fan { grid-column: 2; grid-row: 3 / 5; height: 160px }
+    .hint { display: none }
+    .row { margin: 0; display: grid; gap: 1px; align-self: end; font-size: .87rem }
+    #reading { font-size: .83rem; margin: 0; align-self: start }
+    .caption { font-size: .9rem }
+  }
+  @media (max-width: 370px) {
+    .types .prefix { display: none }
+    .types a { font-size: .9rem }
+    .modes button { font-size: .74rem; padding-inline: 3px }
+    #inspect { font-size: .96rem }
+    #isolate { font-size: .75rem }
+    #fan { height: 140px }
+    .guide { text-align: center }
+  }
+  @media (pointer: coarse) {
+    .guide span { display: none }
+    .guide .touch { display: block }
+    .tools button, .vertices button, .switch, input[type=range] { height: 44px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Eight-vertex origami tori</h1>
+    <a href="eight-vertex-origami-tori.pdf">Manuscript
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg>
+    </a>
+  </header>
+  <nav class="types" aria-label="Triangulation type"></nav>
+  <noscript>Enable JavaScript to rotate and unfold the tori.</noscript>
+  <div class="viewer">
+    <section class="stage" aria-labelledby="title">
+      <div class="toolbar">
+        <h2 id="title"></h2>
+        <div class="tools">
+          <label class="switch"><input type="checkbox" id="labels" checked aria-label="Vertex labels">
+            <span class="name"><span class="prefix">Vertex </span>labels</span>
+          </label>
+          <button id="out" title="Zoom out" aria-label="Zoom out">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="in" title="Zoom in" aria-label="Zoom in">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+          </button>
+          <button id="reset" title="Reset view" aria-label="Reset view">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3.4 10a8.6 8.6 0 1 1 .7 6.2"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="modes" role="group" aria-label="View of the whole torus">
+        <button id="compare" aria-pressed="true">Compare shapes</button>
+        <button id="hole" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>
+          Find the hole
+        </button>
+        <button id="solo" aria-pressed="false">Folded only</button>
+      </div>
+      <p id="explain"></p>
+      <div class="views paired" id="views">
+        <div class="drawing">
+          <b id="leftTitle">Folded surface</b>
+          <canvas id="surface" tabindex="0" role="img" aria-describedby="keys"></canvas>
+        </div>
+        <div class="drawing" id="companion">
+          <b id="rightTitle">Round torus</b>
+          <canvas id="other" tabindex="0" role="img" aria-describedby="explain"></canvas>
+        </div>
+      </div>
+      <p id="keys" class="sr-only">Use the arrows to rotate, Shift and arrows to pan, plus or minus to zoom,
+        and Home to reset the view. Select a vertex with the numbered buttons.</p>
+      <div class="guide" id="gestures">
+        <span><svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M9 6C5 6.5 2 9 2 12c0 3.5 4.5 6 10 6s10-2.5 10-6c0-2-1.6-3.9-4-5M6 3l3 3-3 3"/>
+          <path d="M12 3v18" stroke-dasharray="2 3"/>
+        </svg><span id="dragHint">Drag to rotate</span></span>
+        <span><svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M2 12h20m-10-10v20M5 9l-3 3 3 3m14-6 3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3"/>
+        </svg><span id="panHint">Shift + drag to pan</span></span>
+        <span><svg aria-hidden="true" viewBox="0 0 24 24">
+          <rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>
+        </svg><span id="zoomHint">Scroll to zoom</span></span>
+        <span class="touch" id="touchHint"></span>
+      </div>
+      <div class="guide" id="planar" hidden>
+        <p id="flatHint"></p>
+        <label hidden><input type="checkbox" id="repeat" checked>Repeat net</label>
+      </div>
+      <div class="controls">
+        <label class="progress">3D<input id="fold" type="range" min="0" max="100" value="0" aria-label="Unfolding">Flat</label>
+        <button id="play">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></svg>
+          <span>Unfold</span>
+        </button>
+      </div>
+    </section>
+    <aside aria-labelledby="inspect">
+      <h2 id="inspect">Around vertex 0</h2>
+      <p class="hint" id="hint"></p>
+      <div class="vertices" role="group" aria-label="Select a vertex"></div>
+      <canvas id="fan" role="img"></canvas>
+      <div class="row">Cone angle <output id="angle"></output></div>
+      <p id="reading"></p>
+      <button id="isolate" aria-pressed="false">Isolate these faces</button>
+    </aside>
+  </div>
+  <div class="caption">
+    <p id="result"></p>
+    <a id="notes">Proof notes</a>
+  </div>
+  <p class="sr-only" id="status" role="status"></p>
+</main>
+<script id="geometry">
+"use strict";
+// Face order follows the manuscript appendix. Each parent points across a hinge.
+// The root has parent -1. A period joins copies of a vertex in the indicated faces.
+// Types 1 and 2 are numerical placements found by minimizing crossings.
+// For the square examples, constrained optimization matches spatial edge lengths
+// to the developed lattice edges. The starting points are the paper's planar
+// constructions for Types 3, 4 and 7 and the square seeds for Types 5 and 6 in
+// research/torus_moduli_certificate/torus_moduli/moduli_certificates.json
+// at 0f00067eec78008ac33c22c00dd7c2b1c38fcd92. See scripts/check_tori.mjs.
+// The angular coordinates on the round torus are in thousandths of a turn.
+// Each hole axis passes through center with the given direction. The open
+// cylinder of the indicated radius stays clear of all the triangles.
+const models = [
+  {
+    type: 1, faces: "012 031 023 142 135 164 157 176 263 247 256 275 345 374 367 465",
+    angles: [[0,0], [958,833], [208,958], [833,208], [381,524], [524,95], [95,381], [667,667]],
+    hole: {center:[-0.0769384034, 0.1646622103, -0.0120045983], direction:[-0.0598166797, 0.9748910951, -0.2144978264],
+           up:[-0.7305458906, -0.1891882411, -0.6561329981], radius:0.01855002691},
+    focus: 0,
+    result: "Type 1 has no flat embedding. Flatness would put vertex 0 inside triangle 123. Replacing the faces at 0 by 123 would give a flat embedding on seven vertices, which is impossible.",
+    parents: [3, 4, 1, 5, 12, 15, 4, 5, 14, 13, 11, 9, -1, 12, 7, 12], turn: 132,
+    direction: [0.00568, -0.99315, 0.11669], up: [-0.46332, 0.1008, 0.88044],
+    vertices: [
+      [0.363920003749927, -0.164546966607591, 0.017566264145028],
+      [0.303317359912274, 0.125556004569243, 0.088338720919114],
+      [0.004253664740821, -0.151247752957384, -0.067477123868765],
+      [-0.10648953338987, -0.241019647156253, 0.297976883385336],
+      [-0.157196142966478, -0.148996546543571, -0.378860789400921],
+      [-0.311152144777615, 0.335469697171369, 0.041630027339124],
+      [0.062020868344788, 0.209847481944474, -0.114564358826064],
+      [-0.158674075613853, 0.034937729579707, 0.115390376307135]
+    ]
+  },
+  {
+    type: 2, faces: "012 031 024 043 152 136 145 174 167 253 237 264 276 347 356 465",
+    angles: [[0,0], [938,687], [313,63], [688,938], [63,312], [300,700], [500,500], [700,300]],
+    hole: {center:[-0.032595991, -0.0668431285, -0.1925988191], direction:[0.1819595892, 0.2701175712, 0.945477237],
+           up:[-0.1511654631, 0.9577831918, -0.2445411216], radius:0.02153943339},
+    focus: 0,
+    result: "Every embedding of Type 2 has a vertex whose angles fail to make a full turn.",
+    parents: [1, 5, 0, 1, 9, 14, 4, 8, 5, -1, 12, 15, 11, 3, 9, 6], turn: 105,
+    direction: [-0.17863, 0.20381, 0.96258], up: [0.66558, 0.74553, -0.03434],
+    vertices: [
+      [0.403337987177617, -0.115549783296291, 0.101165333838714],
+      [0.141395216520112, 0.0555298842322, 0.294125776985434],
+      [0.023433747576182, 0.262915607126245, -0.28076032743237],
+      [-0.127043021072341, -0.360538401216483, -0.13152517554013],
+      [0.192273811871534, 0.022348398475173, -0.146722213933986],
+      [-0.334806818881746, 0.236346469555776, 0.11048283472311],
+      [-0.223938734436406, -0.008232614964711, 0.155667718682158],
+      [-0.074652188754973, -0.092819559911895, -0.102433947322927]
+    ]
+  },
+  {
+    type: 3, faces: "012 031 024 043 152 136 145 174 167 264 257 276 347 356 375 465",
+    angles: [[0,0], [937,750], [250,833], [750,167], [63,252], [357,429], [500,0], [643,571]],
+    hole: {center:[-0.0575635809, -0.0013992273, -0.0215419959], direction:[-0.2881703444, 0.9080165941, -0.3040784726],
+           up:[-0.1774480113, -0.3626859546, -0.9148612472], radius:0.00011326537},
+    focus: 5,
+    result: "Type 3 realizes every flat torus. In the planar construction, exchanging diagonal 12 for 05 and relabeling gives Type 6.",
+    parents: [4, 3, -1, 2, 6, 1, 7, 12, 7, 2, 4, 10, 3, 15, 10, 9], period: [1,13,3],
+    direction: [0.20794, -0.00499, 0.97813], up: [0.96628, -0.15421, -0.20621],
+    vertices: [
+      [0.2353323889075, -0.13526212339915, -0.025116655200113],
+      [0.249362252191038, -0.085003139905726, -0.046670213602515],
+      [-0.219160412310413, -0.150046878211719, 0.045663116241113],
+      [-0.194077054613007, -0.118953479861805, 0.051633278832131],
+      [0.050457689264814, 0.32834872344118, -0.173057658302236],
+      [-0.151497360505492, 0.263743842249356, -0.122698060827746],
+      [-0.071068322799324, -0.247116905830248, 0.078242618335401],
+      [0.100656350511245, 0.144286451951982, 0.192003574520824]
+    ]
+  },
+  {
+    type: 4, faces: "012 031 024 053 045 152 134 146 165 264 257 276 374 356 367 475",
+    angles: [[0,0], [794,794], [176,676], [676,176], [364,989], [989,364], [559,559], [353,353]],
+    hole: {center:[-0.0651408599, 0.2274905655, 0.0288344514], direction:[0.0939509963, -0.9777077985, -0.1877782497],
+           up:[-0.0912239173, 0.1793649164, -0.9795439876], radius:0.00111629072},
+    focus: 5,
+    result: "Type 4 realizes every reduced modulus with x < ½. The sharp-rhombic ray x = ½ remains open.",
+    parents: [5, 0, 9, 13, 15, 10, 7, 9, 5, 11, -1, 10, 14, 8, 11, 12], period: [3,0,0],
+    direction: [0.81633, 0.04455, 0.57587], up: [-0.57751, 0.07878, 0.81257],
+    vertices: [
+      [-0.287094952815593, -0.069993286848313, -0.000458593277719],
+      [0.211997854075297, 0.082304950951245, -0.021326638155332],
+      [-0.229080102672803, -0.23704847251656, -0.040683962164629],
+      [0.090204545184179, -0.183717237732951, 0.149517364812228],
+      [-0.033877607891437, -0.24454169630736, -0.088682693901508],
+      [-0.185521240867601, 0.275108975260477, 0.051790805948582],
+      [0.173074452470086, 0.264258366495864, 0.010595576683519],
+      [0.260297304583219, 0.113628731283957, -0.060751859944974]
+    ]
+  },
+  {
+    type: 5, faces: "012 031 024 053 045 152 136 164 147 175 263 237 274 256 357 465",
+    angles: [[0,0], [250,150], [752,400], [333,733], [667,67], [0,648], [600,800], [400,400]],
+    hole: {center:[-0.0437047648, 0.0283961077, -0.0331062084], direction:[-0.8485340064, 0.5268008647, 0.0497080378],
+           up:[-0.2941448398, -0.5476957528, 0.783267627], radius:0.00054091729},
+    focus: 0,
+    result: "Type 5 realizes every nonhexagonal flat torus. The hexagonal case remains open.",
+    parents: [1, -1, 4, 14, 3, 0, 1, 6, 9, 5, 6, 12, 8, 5, 9, 4], period: [0,10,2],
+    direction: [0.02738, -0.32261, 0.94614], up: [-0.68397, -0.6963, -0.21762],
+    vertices: [
+      [0.058274014636125, 0.251215101060026, 0.116318012046028],
+      [0.157531861640718, -0.283221310177456, -0.175533900701297],
+      [-0.092901839084163, 0.261288173180959, 0.109938617040391],
+      [-0.264589899402363, 0.004334048312634, -0.13058724075278],
+      [-0.02226857641215, -0.189593620234326, 0.193726649851965],
+      [0.265115623618671, -0.139010661498553, -0.077285611766388],
+      [0.050650030501753, 0.194032459773749, 0.119797460574593],
+      [-0.151811215500992, -0.099044190415863, -0.156373986295398]
+    ]
+  },
+  {
+    type: 6, faces: "012 031 024 053 045 152 136 164 147 175 274 256 267 357 376 465",
+    angles: [[0,0], [850,250], [657,821], [200,250], [943,679], [352,0], [257,571], [543,429]],
+    hole: {center:[-0.067143735, -0.157700269, -0.0016676193], direction:[-0.357854368, -0.8751120077, 0.3257594593],
+           up:[-0.6874209678, 0.4829992383, 0.5423690153], radius:0.00033571384},
+    focus: 1,
+    result: "Type 6 realizes every flat torus. Its construction exchanges a diagonal of the Type 3 planar pattern before lifting.",
+    parents: [5, 3, 10, 13, 3, 9, 7, 15, 10, 13, 12, 15, 14, -1, 6, 4], period: [0,8,1],
+    direction: [-0.87294, 0.33661, 0.35308], up: [0.44245, 0.2415, 0.86366],
+    vertices: [
+      [0.181255307078514, 0.043105519876563, 0.136237624335374],
+      [0.206729406123246, 0.210991256054282, 0.015405458199042],
+      [-0.11542807704813, -0.304727786946498, 0.04154877701502],
+      [-0.023977611010401, 0.157224023708676, -0.225175955173093],
+      [-0.187649250007875, 0.133902150521313, 0.133145029474551],
+      [-0.202098268559653, -0.304652858399862, -0.041800078112935],
+      [-0.092833235426187, 0.031995333124966, -0.196704719194225],
+      [0.234001728850775, 0.032162362063619, 0.137343863454865]
+    ]
+  },
+  {
+    type: 7, faces: "356 325 364 302 341 310 506 524 547 570 674 601 617 214 207 271",
+    angles: [[0,0], [625,125], [250,250], [875,375], [500,500], [125,625], [750,750], [375,875]],
+    hole: {center:[-0.0306918424, -0.0746077307, -0.0323629233], direction:[0.0309127095, -0.9821338256, -0.1856274575],
+           up:[-0.1210399991, 0.1806711085, -0.9760672462], radius:0.00369941732},
+    focus: 3,
+    result: "Type 7 realizes every reduced modulus with x < ½, including all rectangles. The sharp-rhombic ray x = ½ remains open.",
+    parents: [6, 7, 0, 14, 5, 11, -1, 8, 9, 6, 2, 6, 10, 15, 9, 14], period: [0,3,3],
+    direction: [0.6064, 0.01452, -0.79503], up: [-0.79461, -0.0261, -0.60656],
+    vertices: [
+      [-0.219395957507381, -0.243878138242311, -0.046651905794509],
+      [0.21129163995273, 0.073087712441907, -0.018365568053448],
+      [-0.032824379744819, -0.248746675937753, -0.086304406036445],
+      [-0.282516042193208, -0.04748334950739, 0.001850349987023],
+      [0.089597784559418, -0.180617867714618, 0.14662082078337],
+      [0.260200607964564, 0.1054632302699, -0.062260390134054],
+      [-0.184128751786343, 0.272370163167025, 0.058251700363538],
+      [0.157775433184919, 0.269805364134634, 0.006859398882635]
+    ]
+  },
+];
+
+const add = (a,b) => a.map((x,i) => x+b[i]);
+const sub = (a,b) => a.map((x,i) => x-b[i]);
+const scale = (a,k) => a.map(x => x*k);
+const dot = (a,b) => a.reduce((s,x,i) => s+x*b[i],0);
+const cross = ([x,y,z],[a,b,c]) => [y*c-z*b,z*a-x*c,x*b-y*a];
+const unit = a => scale(a,1/Math.hypot(...a));
+const normal = ([a,b,c]) => unit(cross(sub(b,a),sub(c,a)));
+const project = (axes,p) => axes.map(row => dot(row,p));
+const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+const tau = 2*Math.PI;
+
+function rotate(p,axis,t) {
+  const c = Math.cos(t);
+  return add(add(scale(p,c),scale(cross(axis,p),Math.sin(t))),scale(axis,(1-c)*dot(axis,p)));
+}
+
+function camera({direction,up}) {
+  const z = unit(direction), x = unit(cross(up,z));
+  return [x,cross(z,x),z];
+}
+
+// First align the viewing directions, then roll about the common normal.
+function align(from,to,t) {
+  if (t<=0) return from;
+  if (t>=1) return to;
+  const axis = cross(from[2],to[2]);
+  const length = Math.hypot(...axis);
+  const n = length>1e-10 ? unit(axis) : from[0];
+  const angle = Math.atan2(length,dot(from[2],to[2]));
+  const finish = rotate(from[0],n,angle);
+  const roll = Math.atan2(dot(to[2],cross(finish,to[0])),dot(finish,to[0]));
+  const z = rotate(from[2],n,t*angle);
+  const x = rotate(rotate(from[0],n,t*angle),z,t*roll);
+  return [x,cross(z,x),z];
+}
+
+function triangles(model) {
+  return model.faces.split(" ").map(name => {
+    const ids = Array.from(name,Number);
+    return {ids, points:ids.map(id => model.vertices[id])};
+  });
+}
+
+// The first projected edges on either side of the sight line bound
+// the horizontal span of the opening at that height.
+function opening(model) {
+  const {center,radius} = model.hole;
+  const axes = camera(model.hole);
+  const points = model.vertices.map(p => project(axes,sub(p,center)));
+  let left = -Infinity, right = Infinity;
+  for (const {ids} of triangles(model)) {
+    ids.forEach((id,i) => {
+      const [x,y] = points[id], [u,v] = points[ids[(i+1)%3]];
+      if ((y>0)===(v>0)) return;
+      const crossing = x-y*(u-x)/(v-y);
+      if (crossing<0) left = Math.max(left,crossing);
+      else right = Math.min(right,crossing);
+    });
+  }
+  return {left,right,slit:right-left>12*radius};
+}
+
+// Lift each corner near the first corner before interpolating across the
+// periodic seams. The first coordinate winds around the opening.
+function chart(model,ids) {
+  const base = model.angles[ids[0]];
+  return ids.map(id => model.angles[id].map((value,k) => {
+    const diff = (value-base[k])/1000;
+    return base[k]/1000+diff-Math.round(diff);
+  }));
+}
+
+function roundMesh(model) {
+  const vertices = [], patches = [], corners = [];
+  const [u0,v0] = model.angles[model.focus];
+  const steps = 26;
+  for (const {ids} of triangles(model)) {
+    const [a,b,c] = chart(model,ids);
+    const rows = [];
+    const faces = [];
+    for (let i=0; i<=steps; i++) {
+      const row = [];
+      for (let j=0; i+j<=steps; j++) {
+        const s = i/steps, t = j/steps;
+        const [u,v] = a.map((x,k) => x+s*(b[k]-x)+t*(c[k]-x));
+        const phi = tau*(u-u0/1000-.33), theta = tau*(v-v0/1000+.13);
+        const x = Math.cos(phi), y = Math.sin(phi), z = Math.cos(theta);
+        const n = [x*z,y*z,Math.sin(theta)];
+        const p = add([x,y,0],scale(n,.39));
+        row.push(vertices.length);
+        vertices.push({p,n});
+        if (i+j===0) corners[ids[0]] = p;
+        if (i===steps) corners[ids[1]] = p;
+        if (j===steps) corners[ids[2]] = p;
+      }
+      rows.push(row);
+    }
+    for (let i=0; i<steps; i++) {
+      for (let j=0; i+j<steps; j++) {
+        const p = rows[i][j+1], q = rows[i+1][j];
+        faces.push([rows[i][j],q,p]);
+        if (i+j<steps-1) faces.push([p,q,rows[i+1][j+1]]);
+      }
+    }
+    patches.push({ids,faces});
+  }
+  return {vertices,patches,corners};
+}
+
+// The winding of the faces determines the order of the sectors in the link.
+function star(model,vertex) {
+  const link = new Map();
+  for (const face of triangles(model)) {
+    const i = face.ids.indexOf(vertex);
+    if (i<0) continue;
+    const a = (i+1)%3, b = (i+2)%3;
+    const u = sub(face.points[a],face.points[i]), v = sub(face.points[b],face.points[i]);
+    const angle = Math.atan2(Math.hypot(...cross(u,v)),dot(u,v));
+    link.set(face.ids[a],{face, next:face.ids[b], angle});
+  }
+  const sectors = [];
+  let id = Math.min(...link.keys()), sum = 0;
+  for (let i=0; i<link.size; i++) {
+    const {face,next,angle} = link.get(id);
+    sectors.push({face,id,start:sum,angle});
+    sum += angle;
+    id = next;
+  }
+  return {sectors, sum, start:-Math.PI/2-sum/2};
+}
+
+function development(model,vertex,isolated) {
+  const ring = star(model,vertex);
+  const faces = isolated ? ring.sectors.map(s => s.face) : triangles(model);
+  const parents = isolated ? faces.map((_,i) => i-1) : model.parents;
+  const root = parents.indexOf(-1);
+  const normals = faces.map(f => normal(f.points));
+  const z = normals[root];
+  const hinges = faces.map(({ids},i) => {
+    const j = parents[i];
+    if (i===root) return null;
+    const [p,q] = ids.filter(id => faces[j].ids.includes(id)).map(id => model.vertices[id]);
+    const axis = unit(sub(q,p));
+    const angle = Math.atan2(dot(axis,cross(normals[i],normals[j])),dot(normals[i],normals[j]));
+    return {p,axis,angle};
+  });
+  let x;
+  if (!isolated && model.period) {
+    const [i,j,id] = model.period;
+    const flat = at(1);
+    const copy = k => flat[k].points[flat[k].ids.indexOf(id)];
+    x = unit(sub(copy(j),copy(i)));
+  } else {
+    const [a,b] = isolated ? [vertex,ring.sectors[0].id] : faces[root].ids;
+    const edge = unit(sub(model.vertices[b],model.vertices[a]));
+    x = rotate(edge,z,isolated ? -ring.start : -model.turn*tau/360);
+  }
+  const plane = [x,cross(z,x),z];
+
+  // Compose the original hinge rotations from the child back to the root.
+  function at(t) {
+    return faces.map(({ids,points},i) => ({
+      ids,
+      points:points.map(point => {
+        for (let j=i; j!==root; j=parents[j]) {
+          const {p,axis,angle} = hinges[j];
+          point = add(p,rotate(sub(point,p),axis,t*angle));
+        }
+        return point;
+      })
+    }));
+  }
+  return {at,plane,ring,parents};
+}
+
+function clip(points,distance) {
+  const out = [];
+  const d = points.map(p => {
+    const x = distance(p);
+    return Math.abs(x)<1e-10 ? 0 : x;
+  });
+  points.forEach((p,i) => {
+    const j = (i+1)%points.length;
+    if (d[i]>=0) out.push(p);
+    if (d[i]*d[j]<0) out.push(add(p,scale(sub(points[j],p),d[i]/(d[i]-d[j]))));
+  });
+  return out;
+}
+
+// In the plane camera the oriented triangles run counterclockwise.
+function overlaps(faces) {
+  const regions = [];
+  faces.forEach(({points},i) => {
+    for (const other of faces.slice(i+1)) {
+      let poly = points;
+      other.points.forEach((p,j) => {
+        const [x,y] = sub(other.points[(j+1)%3],p);
+        poly = clip(poly,q => x*(q[1]-p[1])-y*(q[0]-p[0]));
+      });
+      if (poly.length>=3) regions.push(poly);
+    }
+  });
+  return regions;
+}
+
+function projected(faces,axes) {
+  return faces.map(({ids,points}) => ({ids,points:points.map(p => project(axes,p))}));
+}
+
+// Extend the sight line across the width of the stroke at the same depth.
+// The plane normal points toward the camera, so positive depth hides the line.
+function sightDepth(center,[dx,dy,dz]) {
+  const n = unit([-dx*dz,-dy*dz,dx*dx+dy*dy]);
+  return p => dot(n,sub(p,center));
+}
+</script>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const surface = get("surface"), slider = get("fold"), isolate = get("isolate");
+const other = get("other");
+const ink = "#17393c", red = "#ac2849";
+const degrees = a => Number((a*360/tau).toFixed(1))+"°";
+
+function context(canvas,minRatio=1) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const ratio = Math.max(minRatio,window.devicePixelRatio || 1);
+  canvas.width = Math.round(w*ratio);
+  canvas.height = Math.round(h*ratio);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio,ratio);
+  ctx.lineJoin = ctx.lineCap = "round";
+  return {ctx,w,h,ratio};
+}
+
+function path(poly,map) {
+  const out = new Path2D();
+  for (const p of poly) out.lineTo(...map(p));
+  out.closePath();
+  return out;
+}
+
+function circle(x,y,r) {
+  const out = new Path2D();
+  out.arc(x,y,r,0,tau);
+  return out;
+}
+
+function label(ctx,id,x,y,color=ink) {
+  ctx.font = '600 15px Georgia, "Noto Serif", serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#ffffffed";
+  ctx.strokeText(id,x,y);
+  ctx.fillStyle = color;
+  ctx.fillText(id,x,y);
+}
+
+function hatch(ctx,mask,w,h) {
+  ctx.save();
+  ctx.clip(mask);
+  ctx.fillStyle = "#f8b4b9";
+  ctx.fillRect(0,0,w,h);
+  ctx.beginPath();
+  for (let x=-h; x<w; x+=7) {
+    ctx.moveTo(x,h);
+    ctx.lineTo(x+h,0);
+  }
+  ctx.strokeStyle = red;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function fit(faces,w,h,padding,zoom,pan) {
+  const points = faces.flatMap(f => f.points);
+  const dim = i => {
+    const values = points.map(p => p[i]);
+    return [Math.min(...values),Math.max(...values)];
+  };
+  const [l,r] = dim(0), [b,t] = dim(1);
+  const k = zoom*Math.min((w-2*padding)/(r-l),(h-2*padding)/(t-b));
+  return ([x,y]) => [w/2+pan[0]+k*(x-(l+r)/2), h/2+pan[1]-k*(y-(t+b)/2)];
+}
+
+function tiles(ctx,w,h,layers,map,vertex) {
+  const step = map([1,0])[0]-map([0,0])[0];
+  const [cx,cy] = map([0,0]);
+  ctx.save();
+  ctx.strokeStyle = "#b6cfca";
+  ctx.lineWidth = 1;
+  for (let i=Math.floor(-cx/step)-2; i<=Math.ceil((w-cx)/step)+2; i++) {
+    for (let j=Math.floor(-cy/step)-2; j<=Math.ceil((h-cy)/step)+2; j++) {
+      if (!i && !j) continue;
+      ctx.save();
+      ctx.translate(i*step,j*step);
+      for (const {ids,outline} of layers) {
+        ctx.fillStyle = ids.includes(vertex) ? "#fff3e2" : "#edf7f4";
+        ctx.fill(outline);
+        ctx.stroke(outline);
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// Cut out just the portion of each triangle in front of the drawing plane.
+function maskForeground({ctx,w,h},faces,depth,map) {
+  for (const {points} of faces) {
+    if (!points.some(p => depth(p)>1e-10)) continue;
+    const mask = path(clip(points,depth),map);
+    mask.rect(-2,-2,w+4,h+4);
+    ctx.clip(mask,"evenodd");
+  }
+}
+
+function render(frame,faces,{vertex,flat=false,closed=false,repeat=false,zoom=1,pan=[0,0],mini=false,lens}) {
+  const {ctx,w,h,ratio} = frame;
+  const padding = mini ? 3 : w<290 ? 23 : 34;
+  if (Math.min(w,h)<=2*padding) return [];
+  ctx.clearRect(0,0,w,h);
+  const map = lens || fit(faces,w,h,padding,zoom,pan);
+  const light = unit([-.45,.74,.52]);
+  // The signed volume gives the outward orientation of a closed surface.
+  const side = closed ? Math.sign(faces.reduce((sum,{points:[a,b,c]}) =>
+    sum+dot(a,cross(b,c)),0)) : 0;
+  const layers = faces.filter(f => !side || side*normal(f.points)[2]>0).map(({ids,points}) => {
+    let n = normal(points);
+    if (n[2]<0) n = scale(n,-1);
+    const z = points.reduce((sum,p) => sum+p[2],0);
+    return {ids,points,n,z,outline:path(points,map),depth:p => dot(n,sub(p,points[0]))};
+  });
+  if (repeat) tiles(ctx,w,h,layers,map,vertex);
+  if (!flat) layers.sort((a,b) => a.z-b.z);
+  for (const layer of layers) {
+    const {ids,n,outline,depth} = layer;
+    if (n[2]<1e-10) continue;
+    ctx.save();
+    if (!flat) maskForeground(frame,layers,depth,map);
+    const gold = ids.includes(vertex);
+    const brightness = dot(n,light);
+    const hue = gold ? "34 83%" : "174 44%";
+    const lum = gold ? 61+brightness*14 : 45+brightness*19;
+    const shade = ctx.createLinearGradient(0,0,.35*w,h);
+    shade.addColorStop(0,"hsl("+hue+" "+(lum+8)+"%)");
+    shade.addColorStop(1,"hsl("+hue+" "+(lum-7)+"%)");
+    ctx.fillStyle = flat ? (gold ? "#f4b86b" : "#80c9bf") : shade;
+    ctx.fill(outline);
+    if (!flat) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = mini ? 1 : 1.6;
+      ctx.stroke(outline);
+    }
+    ctx.restore();
+  }
+  if (mini || lens) return;
+  if (flat) {
+    for (const region of overlaps(faces)) hatch(ctx,path(region,map),w,h);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.45;
+    for (const {outline} of layers) ctx.stroke(outline);
+  }
+  const dots = [];
+  const inside = (layer,x,y) => ctx.isPointInPath(layer.outline,x*ratio,y*ratio);
+  for (const {ids,points} of layers) {
+    points.forEach((p,i) => {
+      const [x,y] = map(p);
+      if (x<0 || y<0 || x>w || y>h || dots.some(d => Math.hypot(x-d.x,y-d.y)<2)) return;
+      if (!flat && layers.some(l => l.depth(p)<-1e-8 && inside(l,x,y))) return;
+      dots.push({id:ids[i],x,y});
+    });
+  }
+  drawDots(frame,dots,vertex,(x,y) => layers.some(l => inside(l,x,y)));
+  return dots;
+}
+
+function drawDots({ctx,w,h},dots,vertex,occupied) {
+  dots.sort((a,b) => Number(b.id===vertex)-Number(a.id===vertex));
+  const taken = [];
+  for (const d of dots) {
+    const {id,x,y} = d;
+    const active = id===vertex;
+    if (active) {
+      ctx.fillStyle = "white";
+      ctx.fill(circle(x,y,7));
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.7;
+      ctx.stroke(circle(x,y,7));
+    }
+    ctx.fillStyle = active ? "#d17a1d" : ink;
+    ctx.fill(circle(x,y,active ? 4 : 3));
+    if (!get("labels").checked) continue;
+    const base = Math.atan2(y-h/2,x-w/2);
+    const options = [0,1,-1,2,-2,3,-3,4].map(step => {
+      const a = base+step*Math.PI/4;
+      return [x+18*Math.cos(a),y+18*Math.sin(a)];
+    }).filter(([u,v]) => u>9 && u<w-9 && v>10 && v<h-10 &&
+      dots.every(p => Math.hypot(u-p.x,v-p.y)>13) &&
+      taken.every(([a,b]) => Math.abs(u-a)>16 || Math.abs(v-b)>18));
+    if (!options.length) continue;
+    const pos = options.find(([u,v]) => !occupied(u,v)) || options[0];
+    d.label = pos;
+    label(ctx,id,...pos);
+    taken.push(pos);
+  }
+}
+
+// Rasterize the curved patches with a depth buffer. The mesh subdivisions
+// carry the lighting, while only the original triangulation gets ink.
+function drawRound(frame,mesh,axes) {
+  const {ctx,w,h,ratio} = frame;
+  const width = ctx.canvas.width, height = ctx.canvas.height;
+  const k = (Math.min(width,height)-ratio*(w<290 ? 40 : 46))/2.78;
+  if (k<=0) return [];
+  const image = ctx.createImageData(width,height), pixels = image.data;
+  const depth = new Float32Array(width*height).fill(-Infinity);
+  const region = new Uint8Array(width*height);
+  const light = unit([-.45,.68,.64]);
+  function screen(p) {
+    const [x,y,z] = project(axes,p);
+    return [width/2+k*x,height/2-k*y,z];
+  }
+  const positions = mesh.vertices.map(({p,n}) => {
+    const q = project(axes,n);
+    const shade = .60+.36*dot(light,q)+.13*q[2];
+    return [...screen(p),shade];
+  });
+  for (const [face,patch] of mesh.patches.entries()) {
+    const gold = patch.ids.includes(vertex);
+    for (const [i,j,l] of patch.faces) {
+      const [ax,ay,az,as] = positions[i], [bx,by,bz,bs] = positions[j], [cx,cy,cz,cs] = positions[l];
+      const area = (bx-ax)*(cy-ay)-(cx-ax)*(by-ay);
+      if (area>=0) continue;
+      const left = Math.max(0,Math.ceil(Math.min(ax,bx,cx)));
+      const right = Math.min(width-1,Math.max(ax,bx,cx));
+      const top = Math.max(0,Math.ceil(Math.min(ay,by,cy)));
+      const bottom = Math.min(height-1,Math.max(ay,by,cy));
+      for (let y=top; y<=bottom; y++) {
+        for (let x=left; x<=right; x++) {
+          const b = ((x-ax)*(cy-ay)-(y-ay)*(cx-ax))/area;
+          const c = ((y-ay)*(bx-ax)-(x-ax)*(by-ay))/area;
+          const a = 1-b-c;
+          if (a<0 || b<0 || c<0) continue;
+          const index = x+y*width, z = a*az+b*bz+c*cz;
+          if (depth[index]>=z) continue;
+          depth[index] = z;
+          const s = a*as+b*bs+c*cs;
+          region[index] = face+1;
+          pixels[4*index] = gold ? 84+175*s : 8+107*s;
+          pixels[4*index+1] = gold ? 41+157*s : 59+148*s;
+          pixels[4*index+2] = gold ? 17+103*s : 60+135*s;
+          pixels[4*index+3] = 255;
+        }
+      }
+    }
+  }
+  const d = Math.round(.76*ratio);
+  for (let i=d*width; i<region.length-d*width; i++) {
+    const id = region[i];
+    if (id===region[i-d] && id===region[i+d] &&
+        id===region[i-d*width] && id===region[i+d*width]) continue;
+    pixels.set([23,57,60,255],4*i);
+  }
+  ctx.putImageData(image,0,0);
+  const dots = [];
+  mesh.corners.forEach((p,id) => {
+    const [x,y,z] = screen(p);
+    const nearest = depth[Math.round(y)*width+Math.round(x)];
+    if (z>=nearest-.035) dots.push({x:x/ratio,y:y/ratio,id});
+  });
+  drawDots(frame,dots,vertex,(x,y) => depth[Math.round(y*ratio)*width+Math.round(x*ratio)]>-Infinity);
+  return dots;
+}
+
+function sightMark(ctx,x,y,r) {
+  ctx.save();
+  ctx.strokeStyle = "white";
+  ctx.fillStyle = "#1849b3";
+  ctx.lineWidth = 2;
+  const dot = circle(x,y,r);
+  ctx.fill(dot);
+  ctx.stroke(dot);
+  ctx.restore();
+}
+
+// Both panels use the same line in space. The magnifier always looks
+// along it, even when the folded model is turned to see the line in profile.
+function drawHole(faces,axes) {
+  const {center,radius} = model.hole;
+  const close = camera(model.hole);
+  const {w,h,ctx} = frame;
+  const map = fit(faces,w,h,w<290 ? 23 : 34,zoom,pan);
+  const pixelsPerUnit = map([1,0])[0]-map([0,0])[0];
+  const origin = project(axes,center), direction = project(axes,close[2]);
+  const [x,y] = map(origin);
+  const [dx,dy] = direction;
+  const len = Math.hypot(dx,dy);
+  ctx.save();
+  const mark = new Path2D();
+  if (len>1e-6) {
+    maskForeground(frame,faces,sightDepth(origin,direction),map);
+    const d = Math.max(w,h)/len;
+    mark.moveTo(x-d*dx,y+d*dy);
+    mark.lineTo(x+d*dx,y-d*dy);
+  } else if (gap.slit) {
+    const [a,b] = project(axes,close[0]);
+    const at = s => [x+s*a*pixelsPerUnit,y-s*b*pixelsPerUnit];
+    mark.moveTo(...at(gap.left));
+    mark.lineTo(...at(gap.right));
+  } else {
+    mark.arc(x,y,15,0,tau);
+  }
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 5;
+  ctx.stroke(mark);
+  ctx.strokeStyle = "#1849b3";
+  ctx.lineWidth = 2.5;
+  if (len>1e-6) ctx.setLineDash([7,5]);
+  ctx.stroke(mark);
+  ctx.setLineDash([]);
+  sightMark(ctx,x,y,4);
+  ctx.restore();
+
+  const [u,v] = project(close,center);
+  const k = Math.min(detail.w,detail.h)/(12*radius);
+  const lens = p => [detail.w/2+k*(p[0]-u),detail.h/2-k*(p[1]-v)];
+  render(detail,projected(triangles(model),close),{vertex,closed:true,lens});
+  sightMark(detail.ctx,detail.w/2,detail.h/2,4);
+  const scale = k/pixelsPerUnit;
+  const title = gap.slit ? "Slit detail" : "Opening";
+  get("rightTitle").textContent = title+" ("+Number(scale.toPrecision(3))+"×)";
+}
+
+function drawFan() {
+  const {ctx,w,h} = context(get("fan"));
+  const {sectors,sum,start} = net.ring;
+  const x = w/2, y = h/2, r = Math.min(w,h)/2-28;
+  if (r<=0) return;
+  const point = (a,d=r) => [x+d*Math.cos(a),y-d*Math.sin(a)];
+  function slice(a,b) {
+    const path = new Path2D();
+    path.moveTo(x,y);
+    path.arc(x,y,r,-a,-b,true);
+    path.closePath();
+    return path;
+  }
+  const rays = [];
+  sectors.forEach((s,i) => {
+    const a = start+s.start;
+    ctx.fillStyle = ["#f1af5b","#ffdb9e","#f7c581"][i%3];
+    ctx.fill(slice(a,a+s.angle));
+    rays.push({a,id:s.id});
+  });
+  if (Math.abs(sum-tau)>1e-8) {
+    rays.push({a:start+sum,id:sectors[0].id});
+    if (sum>tau) hatch(ctx,slice(start,start+sum-tau),w,h);
+    else {
+      ctx.fillStyle = "#fbe9eb";
+      ctx.fill(slice(start+sum,start+tau));
+    }
+  }
+  ctx.lineWidth = 1.45;
+  ctx.strokeStyle = ink;
+  ctx.stroke(circle(x,y,r));
+  if (sum<tau-1e-8) {
+    ctx.beginPath();
+    ctx.arc(x,y,r,-start-sum,-start-tau,true);
+    ctx.strokeStyle = red;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  const positions = [];
+  for (const {a,id} of rays) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(...point(a));
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.fill(circle(...point(a),2.6));
+    const offsets = [0,1,-1,2,-2,3,-3,4,-4,5,-5];
+    const pos = offsets.map(k => point(a+k*.095,r+16)).find(([u,v]) =>
+      positions.every(([l,t]) => Math.hypot(u-l,v-t)>16));
+    if (pos) {
+      positions.push(pos);
+      label(ctx,id,...pos);
+    }
+  }
+  ctx.fillStyle = "white";
+  ctx.fill(circle(x,y,13));
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.4;
+  ctx.stroke(circle(x,y,13));
+  label(ctx,vertex,x,y);
+}
+
+let model, vertex, net, frame, dots, pose, poseAt, animation;
+let isolated = false, t = 0, zoom = 1, pan = [0,0];
+let mode = "compare", detail, mesh, gap, roundAxes, roundDots;
+
+function layout() {
+  const whole = !isolated && t===0, paired = whole && mode!=="solo";
+  get("views").classList.toggle("paired",paired);
+  get("companion").hidden = !paired;
+  get("leftTitle").hidden = !paired;
+  get("explain").hidden = !paired;
+  const openingText = gap.slit ?
+    "The hole is a narrow slit marked in blue. The close-up shows the white gap at the dot." :
+    "The white gap around the blue dot is the hole, magnified on the right.";
+  get("explain").textContent = mode==="hole" ?
+    openingText+" Drag to see the dashed line pass behind the folds." :
+    "The whole folded surface is a torus. The round view stretches the same triangles to show the hole that the folds can hide.";
+  get("rightTitle").textContent = "Round torus";
+  const compare = paired && mode==="compare";
+  get("dragHint").textContent = compare ? "Drag either shape to rotate" : "Drag to rotate";
+  get("panHint").textContent = paired ? "Shift + drag to pan left view" : "Shift + drag to pan";
+  get("zoomHint").textContent = paired ? "Scroll to zoom left view" : "Scroll to zoom";
+  get("touchHint").textContent = (compare ? "Drag either shape to rotate. " : "Drag to rotate. ")+
+    (paired ? "Pinch or pan on the left." : "Pinch to zoom. Pan with two fingers.");
+  for (const button of document.querySelectorAll(".modes button")) {
+    button.setAttribute("aria-pressed",whole && button.id===mode);
+  }
+  other.classList.toggle("lens",mode==="hole");
+  other.tabIndex = mode==="hole" ? -1 : 0;
+  other.setAttribute("aria-label",mode==="hole" ? "Magnified view through the opening" :
+    "Type "+model.type+" on a round torus. Drag or use the arrow keys to rotate.");
+  frame = context(surface);
+  detail = paired ? context(other,2) : null;
+}
+
+function drawOther() {
+  if (mode==="compare" && !isolated && t===0 && detail) roundDots = drawRound(detail,mesh,roundAxes);
+}
+
+function startingPose() {
+  return camera(mode==="hole" && !isolated ? model.hole : model);
+}
+
+function view() {
+  if (t===1) return net.plane;
+  if (t<poseAt) return align(startingPose(),pose,t/poseAt);
+  return align(pose,net.plane,(t-poseAt)/(1-poseAt));
+}
+
+function draw() {
+  const axes = view();
+  const faces = projected(net.at(t),axes);
+  const closed = t===0 && !isolated, flat = t===1;
+  const canRepeat = !isolated && !!model.period;
+  get("gestures").hidden = flat;
+  get("planar").hidden = !flat;
+  if (flat) {
+    get("repeat").parentElement.hidden = !canRepeat;
+    get("flatHint").textContent = isolated ? "The triangles meet at vertex "+vertex+". Drag to pan." :
+      canRepeat ? "Matching labels join across the cuts." : "Cuts split the vertices. Isolate the gold faces to check their angles.";
+  }
+  const repeat = flat && canRepeat && get("repeat").checked;
+  dots = render(frame,faces,{vertex,flat,closed,repeat,zoom,pan});
+  if (mode==="hole" && closed && detail && detail.w>0 && Math.min(frame.w,frame.h)>68) drawHole(faces,axes);
+  const hint = isolated ? "Switch types to compare this vertex." :
+    closed && !dots.some(d => d.id===vertex) ? "Rotate or isolate to see vertex "+vertex+"." :
+    "Pick a vertex to see its faces in gold.";
+  if (get("hint").textContent!==hint) get("hint").textContent = hint;
+  get("out").disabled = zoom<=.4;
+  get("in").disabled = zoom>=24;
+}
+
+function announce() {
+  const shape = isolated ? "Faces at vertex "+vertex : "Whole surface";
+  const state = t===1 ? "unfolded" : t===0 ? "in 3D" : "partly unfolded";
+  const desc = "Type "+model.type+". "+shape+" "+state+".";
+  surface.setAttribute("aria-label",desc);
+  get("status").textContent = desc+" Vertex "+vertex+". Cone angle "+get("angle").value+". "+get("reading").textContent;
+}
+
+function progress(value) {
+  const toggle = (t===0)!==(value===0);
+  t = value;
+  if (toggle) layout();
+  slider.value = Math.round(100*t);
+  slider.style.setProperty("--pos",slider.value+"%");
+  get("play").querySelector("span").textContent = t===1 ? "Fold back" : "Unfold";
+  draw();
+  if (toggle) drawOther();
+}
+
+function resetFrame() {
+  zoom = 1;
+  pan = [0,0];
+}
+
+function resetPose() {
+  resetFrame();
+  pose = startingPose();
+  roundAxes = camera({direction:[0,-.54,.84],up:[0,0,1]});
+  poseAt = 0;
+}
+
+function resetView() {
+  cancelAnimationFrame(animation);
+  resetPose();
+  draw();
+  drawOther();
+}
+
+function selectVertex(id) {
+  cancelAnimationFrame(animation);
+  vertex = id;
+  net = development(model,vertex,isolated);
+  const {sum} = net.ring;
+  const delta = tau-sum;
+  get("inspect").textContent = "Around vertex "+id;
+  get("angle").value = degrees(sum);
+  get("fan").setAttribute("aria-label","Face angles around vertex "+id+" total "+degrees(sum));
+  get("reading").innerHTML = Math.abs(delta)<1e-8 ?
+    "The face angles make a full turn. The triangles fit together in the plane." :
+    delta>0 ? "The face angles leave a <strong>"+degrees(delta)+" gap</strong> when laid out in the plane." :
+              "The face angles exceed a full turn. The hatched sectors <strong>overlap by "+degrees(-delta)+"</strong>.";
+  for (const button of document.querySelectorAll(".vertices button")) {
+    button.setAttribute("aria-pressed",Number(button.textContent)===id);
+  }
+  if (isolated) resetFrame();
+  drawFan();
+  draw();
+  drawOther();
+  announce();
+}
+
+function selectType() {
+  const index = models.findIndex(m => location.hash==="#type-"+m.type);
+  model = models[index<0 ? 2 : index];
+  const title = "Type "+model.type;
+  get("title").innerHTML = title+" <small>"+(model.period ? "Square torus" : "Nonflat example")+"</small>";
+  document.title = title+" | Eight-vertex origami tori";
+  get("result").textContent = model.result;
+  get("notes").href = "EightVertex/Type"+model.type+".md";
+  for (const a of document.querySelectorAll(".types a")) {
+    if (a.hash==="#type-"+model.type) a.setAttribute("aria-current","page");
+    else a.removeAttribute("aria-current");
+  }
+  mesh = roundMesh(model);
+  gap = opening(model);
+  resetPose();
+  layout();
+  selectVertex(isolated ? vertex : model.focus);
+}
+
+function spin(axes,dx,dy,size) {
+  const [x,y] = axes, distance = Math.hypot(dx,dy);
+  if (!distance) return axes;
+  const axis = unit(add(scale(y,-dx),scale(x,-dy)));
+  const angle = distance*Math.PI/size;
+  const right = unit(rotate(x,axis,angle));
+  const z = unit(cross(right,rotate(y,axis,angle)));
+  return [right,cross(z,right),z];
+}
+
+function move(dx,dy,translate) {
+  cancelAnimationFrame(animation);
+  if (translate || t===1) {
+    pan = add(pan,[dx,dy]);
+  } else {
+    pose = spin(view(),dx,dy,Math.min(frame.w,frame.h));
+    poseAt = t;
+  }
+  draw();
+}
+
+function zoomBy(factor,x=frame.w/2,y=frame.h/2) {
+  cancelAnimationFrame(animation);
+  const next = clamp(zoom*factor,.4,24);
+  const offset = [x-frame.w/2,y-frame.h/2];
+  pan = add(offset,scale(sub(pan,offset),next/zoom));
+  zoom = next;
+  draw();
+}
+
+for (const m of models) {
+  const link = document.createElement("a");
+  link.href = "#type-"+m.type;
+  const thumb = document.createElement("canvas");
+  thumb.setAttribute("aria-hidden","true");
+  link.setAttribute("aria-label","Type "+m.type);
+  const name = document.createElement("span");
+  name.innerHTML = '<span class="prefix">Type </span>'+m.type;
+  link.append(thumb,name);
+  document.querySelector(".types").append(link);
+  new ResizeObserver(() => {
+    render(context(thumb),projected(triangles(m),camera(m)),{mini:true,closed:true});
+  }).observe(thumb);
+}
+for (let i=0; i<8; i++) {
+  const button = document.createElement("button");
+  button.textContent = i;
+  button.setAttribute("aria-label","Vertex "+i);
+  button.onclick = () => selectVertex(i);
+  document.querySelector(".vertices").append(button);
+}
+
+function setIsolation(value,reset=false) {
+  isolated = value;
+  isolate.setAttribute("aria-pressed",isolated);
+  isolate.textContent = isolated ? "Show whole torus" : "Isolate these faces";
+  if (reset || mode==="hole") resetPose();
+  else resetFrame();
+  layout();
+  selectVertex(vertex);
+}
+isolate.onclick = () => setIsolation(!isolated);
+for (const button of document.querySelectorAll(".modes button")) {
+  button.onclick = () => {
+    mode = button.id;
+    if (t!==0) progress(0);
+    setIsolation(false,true);
+  };
+}
+get("in").onclick = () => zoomBy(1.4);
+get("out").onclick = () => zoomBy(1/1.4);
+get("reset").onclick = resetView;
+get("labels").onchange = () => { draw(); drawOther(); };
+get("repeat").onchange = draw;
+slider.oninput = () => {
+  cancelAnimationFrame(animation);
+  resetFrame();
+  progress(Number(slider.value)/100);
+};
+slider.onchange = announce;
+get("play").onclick = () => {
+  cancelAnimationFrame(animation);
+  resetFrame();
+  const start = performance.now(), from = t, to = from===1 ? 0 : 1;
+  const duration = 1650*Math.abs(to-from);
+  function tick(now) {
+    const u = clamp((now-start)/duration,0,1);
+    if (u===1) {
+      progress(to);
+      announce();
+      return;
+    }
+    progress(from+(to-from)*u*u*(3-2*u));
+    animation = requestAnimationFrame(tick);
+  }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) tick(start+duration+1);
+  else animation = requestAnimationFrame(tick);
+};
+
+function keyControl(event) {
+  const arrow = {ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,-14],ArrowDown:[0,14]}[event.key];
+  if (arrow && event.target===other) {
+    roundAxes = spin(roundAxes,...arrow,Math.min(detail.w,detail.h));
+    drawOther();
+  } else if (arrow) move(...arrow,event.shiftKey);
+  else if (event.key==="+" || event.key==="=") zoomBy(1.4);
+  else if (event.key==="-") zoomBy(1/1.4);
+  else if (event.key==="Home") resetView();
+  else return;
+  event.preventDefault();
+}
+surface.onkeydown = other.onkeydown = keyControl;
+surface.addEventListener("wheel",event => {
+  event.preventDefault();
+  zoomBy(Math.exp(-event.deltaY*(event.deltaMode ? .04 : .0016)),event.offsetX,event.offsetY);
+},{passive:false});
+
+const pointers = new Map();
+let tap;
+surface.onpointerdown = event => {
+  surface.setPointerCapture(event.pointerId);
+  const p = [event.offsetX,event.offsetY];
+  pointers.set(event.pointerId,p);
+  tap = pointers.size===1 && event.button===0 ? p : null;
+};
+surface.onpointermove = event => {
+  const prev = pointers.get(event.pointerId);
+  if (!prev) return;
+  const point = [event.offsetX,event.offsetY];
+  if (tap && Math.hypot(...sub(point,tap))<4) return;
+  tap = null;
+  pointers.set(event.pointerId,point);
+  const [dx,dy] = sub(point,prev);
+  if (pointers.size===1) move(dx,dy,event.shiftKey || event.buttons!==1);
+  if (pointers.size===2) {
+    const other = [...pointers.values()].find(p => p!==point);
+    const distance = Math.hypot(...sub(prev,other));
+    if (distance>0) zoomBy(Math.hypot(...sub(point,other))/distance,...scale(add(prev,other),.5));
+    move(dx/2,dy/2,true);
+  }
+};
+function pickVertex(point,points) {
+  let nearest = 20, selected;
+  for (const d of points) {
+    const dist = p => Math.hypot(...sub(point,p));
+    const distance = Math.min(dist([d.x,d.y]),d.label ? dist(d.label) : Infinity);
+    if (distance<nearest) {
+      nearest = distance;
+      selected = d.id;
+    }
+  }
+  if (selected!==undefined) selectVertex(selected);
+}
+surface.onpointerup = () => {
+  if (tap) pickVertex(tap,dots);
+  tap = null;
+};
+surface.onlostpointercapture = event => pointers.delete(event.pointerId);
+surface.oncontextmenu = event => event.preventDefault();
+let drag;
+other.onpointerdown = event => {
+  if (mode!=="compare" || !event.isPrimary) return;
+  other.setPointerCapture(event.pointerId);
+  drag = {point:[event.offsetX,event.offsetY],moved:false};
+};
+other.onpointermove = event => {
+  if (!drag || !event.isPrimary) return;
+  const point = [event.offsetX,event.offsetY];
+  const delta = sub(point,drag.point);
+  if (!drag.moved && Math.hypot(...delta)<4) return;
+  drag = {point,moved:true};
+  roundAxes = spin(roundAxes,...delta,Math.min(detail.w,detail.h));
+  drawOther();
+};
+other.onpointerup = event => {
+  if (event.isPrimary && drag && !drag.moved) pickVertex(drag.point,roundDots);
+};
+other.onlostpointercapture = () => { drag = null; };
+window.addEventListener("hashchange",selectType);
+selectType();
+new ResizeObserver(() => {
+  frame = context(surface);
+  draw();
+}).observe(surface);
+new ResizeObserver(() => {
+  if (get("companion").hidden) return;
+  detail = context(other,2);
+  if (mode==="hole") draw();
+  else drawOther();
+}).observe(other);
+new ResizeObserver(drawFan).observe(get("fan"));
+</script>
+</body>
+</html>
